@@ -175,7 +175,7 @@
       <h1>GAR<span class="g">TERN</span></h1>
     </div>
     <p class="tagline">一人称シューター ／ うごいて・うつだけ！ ラウンドを多く取ったチームの勝ち</p>
-    <p class="ver">BBG v4 ／ 全5ラウンド・多く取った方の勝ち</p>
+    <p class="ver">BBG v5 ／ 全5ラウンド・多く取った方の勝ち</p>
 
     <div class="card">
       <h2>プレイヤー名</h2>
@@ -198,6 +198,7 @@
       <p>💻 <b>PC：</b><span class="kbd">W A S D</span> 移動 ／ マウスで見回す（画面クリックでロック）／ 左クリック発射 ／ <span class="kbd">R</span> リロード ／ <span class="kbd">Q</span> <span class="kbd">E</span> スキル。</p>
       <p>🔫 <b>武器：</b>試合前に1つ選ぶ。武器ごとにダメージ・連射・移動速度がちがいます。</p>
       <p>✨ <b>スキル：</b>15種から2つ選んで装備。回復・ダッシュ・スモークなど、ピンチを返す切り札です。</p>
+      <p>💥 <b>ダメージ表示：</b>敵の体力バーは見えません（位置がバレないように）。当てたダメージは数字でポップアップ表示されます（ヘッドショットは黄色、キルは赤）。味方の体力バーだけ頭上に見えます。</p>
       <p>🐣 <b>初心者でも勝てる調整：</b>BOTの強さ「ビギナー」は反応がゆっくりで狙いも甘め。まずはビギナー＆アサルトでどうぞ。</p>
     </div>
   </div>
@@ -360,7 +361,7 @@
    Move + shoot only. Manual aim only (no auto-aim / tracking).
    Modes: BOT battle (host sim local), Online host, Online guest.
    ============================================================ */
-var VER = "BBG v4";
+var VER = "BBG v5";
 var errbox = document.getElementById('errbox');
 window.onerror = function(msg, src, line){ errbox.style.display='block'; errbox.textContent = "エラー: " + msg + " (" + line + ")"; return false; };
 window.addEventListener('unhandledrejection', function(e){ errbox.style.display='block'; errbox.textContent = "エラー: " + (e.reason && e.reason.message || e.reason); });
@@ -913,10 +914,10 @@ function makeCharacter(team, name, isLocal, wkey){
   var hc = document.createElement('canvas'); hc.width = 128; hc.height = 18;
   var htex = new THREE.CanvasTexture(hc);
   var hsp = new THREE.Sprite(new THREE.SpriteMaterial({ map: htex, depthTest: false, transparent: true }));
-  hsp.scale.set(1.5, 0.21, 1); hsp.position.y = 2.26; hsp.renderOrder = 5; grp.add(hsp);
+  hsp.scale.set(1.5, 0.21, 1); hsp.position.y = 2.26; hsp.renderOrder = 5; hsp.visible = false; grp.add(hsp);
   grp.visible = !isLocal;
   scene.add(grp);
-  return { group: grp, tip: tip, hpCanvas: hc, hpTex: htex, bodyMat: armorMat, baseCol: col, gun: gun,
+  return { group: grp, tip: tip, hpCanvas: hc, hpTex: htex, hpSprite: hsp, bodyMat: armorMat, baseCol: col, gun: gun,
            parts: { legL: legL, legR: legR, armL: armL, armR: armR, torso: torso, head: headG },
            phase: Math.random()*6, lx: 0, lz: 0 };
 }
@@ -954,6 +955,64 @@ function drawHpBar(p){
   if(p.shield > 0){ g.fillStyle = '#bfe6ff'; g.fillRect(2,12,124*clamp(p.shield/50,0,1),4); }
   p.view.hpTex.needsUpdate = true;
 }
+/* HP bars are ALLIES ONLY: an enemy's bar floating over their head (it even
+   rendered through walls) gave their position away. Your own damage is shown
+   as floating damage numbers on the enemy instead — see spawnDmgNum. */
+function updatePlates(){
+  var lp = localPlayer();
+  G.players.forEach(function(p){
+    if(!p.view || !p.view.hpSprite) return;
+    p.view.hpSprite.visible = !!lp && p.id !== lp.id && p.team === lp.team && p.alive;
+  });
+}
+
+/* ---------------- floating damage numbers (Fortnite-style) ---------------- */
+var dmgNums = [];
+function drawDmgNum(e){
+  var g = e.ctx;
+  g.clearRect(0,0,192,96);
+  g.font = '900 ' + (e.kind==='kill' ? 62 : 52) + 'px sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 10; g.strokeStyle = 'rgba(0,0,0,0.85)';
+  var txt = String(Math.round(e.total));
+  g.strokeText(txt, 96, 48);
+  g.fillStyle = e.kind==='kill' ? '#ff5252' : (e.kind==='head' ? '#ffd34d' : '#ffffff');
+  g.fillText(txt, 96, 48);
+  e.tex.needsUpdate = true;
+}
+function spawnDmgNum(x, y, z, amount, kind, key){
+  if(!(amount > 0)) return;
+  var now = performance.now();
+  for(var i=0;i<dmgNums.length;i++){
+    var old = dmgNums[i];
+    if(old.key === key && now - old.born < 300){ /* rapid hits (e.g. shotgun pellets) add up into one number */
+      old.total += amount; old.born = now;
+      if(kind === 'kill' || (kind === 'head' && old.kind === 'hit')) old.kind = kind;
+      old.y = Math.max(old.y, y);
+      drawDmgNum(old);
+      return;
+    }
+  }
+  var c = document.createElement('canvas'); c.width = 192; c.height = 96;
+  var tex = new THREE.CanvasTexture(c);
+  var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  var big = kind === 'kill' ? 1.35 : 1;
+  sp.scale.set(1.7*big, 0.85*big, 1); sp.renderOrder = 9;
+  sp.position.set(x + rand(-0.25, 0.25), y, z);
+  scene.add(sp);
+  var e = { sp: sp, ctx: c.getContext('2d'), tex: tex, total: amount, kind: kind, key: key, born: now, y: y };
+  drawDmgNum(e);
+  dmgNums.push(e);
+}
+function updateDmgNums(dt){
+  var now = performance.now();
+  for(var i=dmgNums.length-1;i>=0;i--){
+    var e = dmgNums[i], age = (now - e.born)/1000;
+    if(age > 0.85){ scene.remove(e.sp); e.tex.dispose(); dmgNums.splice(i,1); continue; }
+    e.sp.position.y += dt * 1.15;
+    e.sp.material.opacity = age < 0.55 ? 1 : 1 - (age - 0.55)/0.3;
+  }
+}
 
 /* ---------------- fx ---------------- */
 function addTracer(x1,y1,z1, x2,y2,z2, color){
@@ -976,6 +1035,7 @@ function updateFx(dt){
   for(var k=smokes.length-1;k>=0;k--){ if(performance.now() > smokes[k].until){ scene.remove(smokes[k].mesh); smokes.splice(k,1); } }
   for(var m=dynWalls.length-1;m>=0;m--){ if(performance.now() > dynWalls[m].until){ scene.remove(dynWalls[m].mesh); dynWalls.splice(m,1); } }
   for(var q=decoys.length-1;q>=0;q--){ if(performance.now() > decoys[q].until){ scene.remove(decoys[q].view.group); decoys.splice(q,1); } }
+  updateDmgNums(dt);
 }
 
 /* ---------------- NET hook (real impl in online section) ---------------- */
@@ -1167,8 +1227,12 @@ function damagePlayer(victim, dmg, attacker, head){
   if(attacker && nowMs() < attacker.fx.vampUntil && attacker!==victim) attacker.hp = Math.min(100, attacker.hp + dmg*0.5);
   if(victim.view) drawHpBar(victim);
   if(attacker){
-    if(attacker.id===G.localId){ showHitmarker(); sndHit(victim.hp<=0); }
-    if(attacker.kind==='remote') NET.sendTo(attacker.connKey, { t:'hitmark', kill: victim.hp<=0 });
+    var killNow = victim.hp <= 0;
+    if(attacker.id===G.localId){
+      showHitmarker(); sndHit(killNow);
+      spawnDmgNum(victim.x, victim.y + 2.2, victim.z, dmg, killNow ? 'kill' : (head ? 'head' : 'hit'), 'p' + victim.id);
+    }
+    if(attacker.kind==='remote') NET.sendTo(attacker.connKey, { t:'hitmark', kill: killNow, dmg: Math.round(dmg), head: !!head, x: victim.x, y: victim.y + 2.2, z: victim.z });
   }
   if(victim.id===G.localId){ flashDamage(); sndHurt(); }
   if(victim.kind==='remote') NET.sendTo(victim.connKey, { t:'hurt' });
@@ -2052,6 +2116,7 @@ function loop(){
       readLocalInput();
       if(G.mode === 'guest') guestStep(dt);
       else stepGame(dt);
+      updatePlates();
       updateFx(dt);
       updateCamera(dt);
       updateHud(dt);
@@ -2165,6 +2230,7 @@ var guestConns = {};        /* host: key -> {conn, name, team, weapon, skills, r
 var hostConn = null;        /* guest: conn to host */
 var pendingMyId = 0, pendingMyTeam = -1;  /* guest: host-assigned id/team, kept until the local player exists */
 var hostSeq = 0, lastStateSeq = -1, snapTimer = null, lobbyTimer = null, startResendTimer = null;
+var joinAttempts = 0, joinWatchdog = null, helloTimer = null, gotLobby = false, rejoinPending = false, intentionalLeave = false;
 
 function netlog(msg, cls){
   var el = $('netlog'); if(!el) return;
@@ -2189,9 +2255,12 @@ NET.broadcast = function(obj){ if(G.mode === 'host') hostBroadcast(obj); };
 NET.sendTo = function(key, obj){ if(G.mode === 'host') hostSendTo(key, obj); };
 NET.sendHost = function(obj){ if(hostConn && hostConn.open){ try{ hostConn.send(obj); }catch(e){} } };
 NET.leave = function(){
+  intentionalLeave = true;
   if(snapTimer) clearInterval(snapTimer); snapTimer = null;
   if(lobbyTimer) clearInterval(lobbyTimer); lobbyTimer = null;
   if(startResendTimer) clearInterval(startResendTimer); startResendTimer = null;
+  if(joinWatchdog) clearTimeout(joinWatchdog); joinWatchdog = null;
+  if(helloTimer) clearInterval(helloTimer); helloTimer = null;
   if(peer){ try{ peer.destroy(); }catch(e){} peer = null; }
   guestConns = {}; hostConn = null; isHost = false;
 };
@@ -2219,6 +2288,7 @@ NET.fillGuests = function(){
 function createRoom(){
   if(!peerAvailable()){ netlog('PeerJSを読み込めませんでした（通信環境を確認してね）', 'err'); return; }
   NET.leave();
+  intentionalLeave = false;
   netlog('部屋を作成中…');
   roomCode = mkCode(); isHost = true;
   peer = new Peer(PEER_PREFIX + roomCode, { config: ICE });
@@ -2231,9 +2301,18 @@ function createRoom(){
     lobbyTimer = setInterval(sendLobbyState, 2000);
   });
   peer.on('connection', function(conn){ setupHostConn(conn); });
+  /* the broker socket dropping is a wobble, not the end of the room: without
+     this, a dropped socket silently leaves the room un-joinable */
+  peer.on('disconnected', function(){
+    netlog('中継サーバーとの接続が揺れました（自動で再接続します）', 'warn');
+    setTimeout(function(){ if(peer && !intentionalLeave){ try{ peer.reconnect(); }catch(e){} } }, 600);
+  });
   peer.on('error', function(err){
     netlog('エラー: ' + err.type, 'err');
     if(err.type === 'unavailable-id'){ NET.leave(); setTimeout(createRoom, 400); }
+    if(err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed'){
+      setTimeout(function(){ if(peer && !intentionalLeave){ try{ peer.reconnect(); }catch(e){} } }, 1200);
+    }
   });
 }
 function setupHostConn(conn){
@@ -2243,7 +2322,7 @@ function setupHostConn(conn){
   conn.on('data', function(d){ hostOnData(key, d); });
   conn.on('iceStateChanged', function(st){
     if(st === 'disconnected') netlog('ゲストの接続が不安定です…（継続中）', 'warn');
-    if(st === 'closed') hostGuestGone(key);
+    if(st === 'failed' || st === 'closed') hostGuestGone(key);
   });
   conn.on('close', function(){ hostGuestGone(key); });
   conn.on('error', function(){ netlog('ゲスト接続でエラー（継続中）', 'warn'); });
@@ -2352,24 +2431,66 @@ function joinRoom(){
   if(!peerAvailable()){ netlog('PeerJSを読み込めませんでした（通信環境を確認してね）', 'err'); return; }
   var code = ($('inp-code').value||'').trim().toUpperCase();
   if(code.length !== 4){ $('inp-code').focus(); return; }
-  NET.leave();
-  netlog('ホストへ接続中…（合言葉 ' + code + '）');
   roomCode = code; isHost = false;
+  joinAttempts = 0; gotLobby = false; rejoinPending = false;
+  attemptJoin();
+}
+function attemptJoin(){
+  NET.leave();
+  intentionalLeave = false; isHost = false;
+  joinAttempts++;
+  netlog('ホストへ接続中…（合言葉 ' + roomCode + '）' + (joinAttempts > 1 ? ' リトライ ' + joinAttempts + '/3' : ''));
   peer = new Peer({ config: ICE });
   peer.on('open', function(){
-    netlog('ホストに接続中… ' + code);
-    hostConn = peer.connect(PEER_PREFIX + code, { reliable: true });
+    hostConn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
     setupGuestConn(hostConn);
+  });
+  peer.on('disconnected', function(){
+    netlog('中継サーバーとの接続が揺れました（自動で再接続します）', 'warn');
+    setTimeout(function(){ if(peer && !intentionalLeave){ try{ peer.reconnect(); }catch(e){} } }, 600);
   });
   peer.on('error', function(err){
     netlog('エラー: ' + err.type + (err.type==='peer-unavailable' ? '（合言葉が違うか、部屋がまだ無いかも）' : ''), 'err');
+    if(err.type === 'peer-unavailable') scheduleRejoin('部屋が見つかりませんでした');
+    if(err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error' || err.type === 'socket-closed'){
+      setTimeout(function(){ if(peer && !intentionalLeave){ try{ peer.reconnect(); }catch(e){} } }, 1200);
+    }
   });
+  /* watchdog: if we never reach the lobby, tear it all down and try again
+     with a fresh peer instead of sitting on 接続中 forever */
+  if(joinWatchdog) clearTimeout(joinWatchdog);
+  joinWatchdog = setTimeout(function(){
+    joinWatchdog = null;
+    if(!gotLobby && !intentionalLeave) scheduleRejoin('接続がタイムアウトしました');
+  }, 12000);
+}
+function scheduleRejoin(why){
+  if(intentionalLeave || isHost || rejoinPending) return;
+  if(joinAttempts >= 3){
+    netlog(why + '。合言葉を確認して、ホストに部屋を作り直してもらってから、もう一度参加してね', 'err');
+    return;
+  }
+  rejoinPending = true;
+  netlog(why + '。自動でつなぎ直します…', 'warn');
+  setTimeout(function(){
+    rejoinPending = false;
+    if(!gotLobby && !intentionalLeave && !isHost) attemptJoin();
+  }, 1500);
 }
 function setupGuestConn(conn){
   conn.on('open', function(){
     netlog('接続しました！');
-    conn.send({ t:'hello', v: VER, name: myName() });
-    conn.send({ t:'loadout', team: SET.guestTeam, weapon: SET.weapon, skills: SET.skills });
+    var hello = function(){
+      if(!conn.open) return;
+      try{
+        conn.send({ t:'hello', v: VER, name: myName() });
+        conn.send({ t:'loadout', team: SET.guestTeam, weapon: SET.weapon, skills: SET.skills });
+      }catch(e){}
+    };
+    hello();
+    /* resend hello every 3s until the host's lobby state comes back (the ack) */
+    if(helloTimer) clearInterval(helloTimer);
+    helloTimer = setInterval(function(){ if(gotLobby){ clearInterval(helloTimer); helloTimer = null; return; } hello(); }, 3000);
     $('online-entry').classList.add('hidden'); $('online-lobby').classList.remove('hidden');
     $('lobby-code').textContent = roomCode;
     $('btn-lobby-start').classList.add('hidden'); $('lobby-wait').classList.remove('hidden');
@@ -2377,24 +2498,30 @@ function setupGuestConn(conn){
   conn.on('data', function(d){ guestOnData(d); });
   conn.on('iceStateChanged', function(st){
     if(st === 'disconnected') netlog('接続が不安定です…（操作は継続できます）', 'warn');
-    if(st === 'closed') guestHostGone();
+    if(st === 'failed' || st === 'closed') guestHostGone(conn);
   });
-  conn.on('close', function(){ guestHostGone(); });
+  conn.on('close', function(){ guestHostGone(conn); });
   conn.on('error', function(){ netlog('接続エラー（継続中）', 'warn'); });
 }
-function guestHostGone(){
+function guestHostGone(fromConn){
+  if(intentionalLeave) return;
+  if(fromConn && hostConn && fromConn !== hostConn) return; /* stale conn from an earlier attempt */
   netlog('ホストとの接続が切れました', 'err');
   if(G.mode === 'guest' && G.phase !== 'idle'){
     showBanner('接続が切れました', 'タイトルに戻ります', 2600);
     G.phase = 'idle';
     setTimeout(function(){ quitToTitle(); showScreen('screen-online'); }, 2700);
+    return;
   }
+  /* still in the lobby: don't strand the guest on a dead room — rejoin */
+  if(!$('screen-online').classList.contains('hidden')) scheduleRejoin('ホストとの接続が切れました');
 }
 function guestOnData(d){
   if(!d || !d.t) return;
   switch(d.t){
     case 'verr': netlog('バージョンが違います。お互いにページを開き直してください', 'err'); break;
     case 'lobby': {
+      if(!gotLobby){ gotLobby = true; if(joinWatchdog){ clearTimeout(joinWatchdog); joinWatchdog = null; } netlog('ロビーに入りました！'); }
       var m = mapById(d.mapId);
       $('lobby-info').textContent = d.teamSize + 'v' + d.teamSize + ' ／ ' + m.name + '（' + m.size + '）／ BOT：' + d.diffName + ' ／ あまった枠はBOT';
       var list = $('lobby-players'); list.innerHTML = '';
@@ -2472,7 +2599,9 @@ function guestOnData(d){
       }
       break; }
     case 'fx-death': pushFeedById(d.by, d.id); break;
-    case 'hitmark': showHitmarker(); sndHit(!!d.kill); break;
+    case 'hitmark': showHitmarker(); sndHit(!!d.kill);
+      if(d.dmg) spawnDmgNum(d.x||0, d.y||2.2, d.z||0, d.dmg, d.kill ? 'kill' : (d.head ? 'head' : 'hit'), 'r' + Math.round((d.x||0)*2) + '_' + Math.round((d.z||0)*2));
+      break;
     case 'hurt': flashDamage(); sndHurt(); break;
     case 'blind': flashBlind(); break;
     case 'fx-boom': {
