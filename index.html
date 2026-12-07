@@ -133,10 +133,14 @@
     background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.25); }
   #stickKnob{ position:absolute; left:50%; top:50%; width:54px; height:54px; border-radius:50%;
     background:rgba(255,255,255,.28); border:1px solid rgba(255,255,255,.5); transform:translate(-50%,-50%); }
-  #btn-fire{ right:20px; bottom:92px; width:92px; height:92px; border-radius:50%;
-    background:rgba(255,70,85,.35); border:2px solid rgba(255,120,135,.85); color:#fff; font-weight:900; font-size:17px; }
-  #btn-fire.on{ background:rgba(255,70,85,.75); }
-  #btn-reload{ right:126px; bottom:86px; width:56px; height:56px; border-radius:50%;
+  #astick{ right:18px; bottom:84px; width:128px; height:128px; border-radius:50%;
+    background:rgba(255,70,85,.10); border:2px solid rgba(255,120,135,.55); }
+  #astickKnob{ position:absolute; left:50%; top:50%; width:56px; height:56px; border-radius:50%;
+    background:rgba(255,70,85,.35); border:2px solid rgba(255,120,135,.85); transform:translate(-50%,-50%);
+    display:flex; align-items:center; justify-content:center; color:#fff; font-weight:900; font-size:11px; }
+  #astick.firing #astickKnob{ background:rgba(255,70,85,.85); }
+  #astick .alabel{ position:absolute; left:0; right:0; bottom:8px; text-align:center; color:rgba(255,255,255,.75); font-size:10px; font-weight:800; }
+  #btn-reload{ right:162px; bottom:100px; width:56px; height:56px; border-radius:50%;
     background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.4); color:#fff; font-weight:800; font-size:12px; }
   .skillbtn{ width:62px; height:62px; border-radius:12px; background:rgba(13,19,32,.78);
     border:1px solid var(--accent2); color:#fff; font-size:11px; font-weight:800; line-height:1.25; padding:2px; }
@@ -144,8 +148,8 @@
   .skillbtn:disabled{ opacity:.45; border-color:#556; }
   .skillbtn.cd{ opacity:.45; border-color:#556; }
   .skillbtn.deny{ border-color:#ff4655 !important; background:rgba(255,70,85,.4) !important; }
-  #btn-skill1{ right:22px; bottom:200px; }
-  #btn-skill2{ right:94px; bottom:200px; }
+  #btn-skill1{ right:22px; bottom:228px; }
+  #btn-skill2{ right:94px; bottom:228px; }
   #btn-quit{ position:absolute; left:10px; top:132px; z-index:6; pointer-events:auto; background:rgba(10,14,20,.6); color:#cdd8e6;
     border:1px solid rgba(255,255,255,.25); border-radius:8px; padding:6px 12px; font-size:12px; min-height:36px; }
   #centermsg{ left:0; right:0; top:60%; text-align:center; font-size:14px; color:#fff; text-shadow:0 1px 3px #000; }
@@ -175,7 +179,7 @@
       <h1>GAR<span class="g">TERN</span></h1>
     </div>
     <p class="tagline">一人称シューター ／ うごいて・うつだけ！ ラウンドを多く取ったチームの勝ち</p>
-    <p class="ver">BBG v5 ／ 全5ラウンド・多く取った方の勝ち</p>
+    <p class="ver">BBG v6 ／ 全5ラウンド・多く取った方の勝ち</p>
 
     <div class="card">
       <h2>プレイヤー名</h2>
@@ -194,7 +198,7 @@
     <div class="card howto">
       <h2>あそびかた</h2>
       <p>🎯 <b>目的：</b>相手チームを全員たおすとラウンド勝利。全 <b>5ラウンド</b> 戦って多く取ったチームが試合に勝ちます（3ラウンド取った時点で勝ち確定）。時間切れのときは生き残りが多い方（同じなら合計HPが多い方）がラウンド勝利。</p>
-      <p>📱 <b>スマホ：</b>左のスティックで移動、画面の右側をドラッグで見回す、赤いボタンで発射。視点は自分で動かす完全手動です。</p>
+      <p>📱 <b>スマホ：</b>左のスティックで移動、右の照準スティックを倒すと照準がその方向に動き、倒している間は発射されます。画面の右側をドラッグしても見回せます。視点は自分で動かす完全手動です。</p>
       <p>💻 <b>PC：</b><span class="kbd">W A S D</span> 移動 ／ マウスで見回す（画面クリックでロック）／ 左クリック発射 ／ <span class="kbd">R</span> リロード ／ <span class="kbd">Q</span> <span class="kbd">E</span> スキル。</p>
       <p>🔫 <b>武器：</b>試合前に1つ選ぶ。武器ごとにダメージ・連射・移動速度がちがいます。</p>
       <p>✨ <b>スキル：</b>15種から2つ選んで装備。回復・ダッシュ・スモークなど、ピンチを返す切り札です。</p>
@@ -333,7 +337,7 @@
   <button class="touchctl" id="btn-reload">リロード</button>
   <button class="touchctl skillbtn" id="btn-skill1"><span class="ic">✦</span><span class="sn">スキル1</span></button>
   <button class="touchctl skillbtn" id="btn-skill2"><span class="ic">✦</span><span class="sn">スキル2</span></button>
-  <button class="touchctl" id="btn-fire">FIRE</button>
+  <div class="touchctl" id="astick"><div id="astickKnob">照準</div><div class="alabel">倒すと発射</div></div>
 </div>
 
 <!-- ===================== RESULT ===================== -->
@@ -361,7 +365,7 @@
    Move + shoot only. Manual aim only (no auto-aim / tracking).
    Modes: BOT battle (host sim local), Online host, Online guest.
    ============================================================ */
-var VER = "BBG v5";
+var VER = "BBG v6";
 var errbox = document.getElementById('errbox');
 window.onerror = function(msg, src, line){ errbox.style.display='block'; errbox.textContent = "エラー: " + msg + " (" + line + ")"; return false; };
 window.addEventListener('unhandledrejection', function(e){ errbox.style.display='block'; errbox.textContent = "エラー: " + (e.reason && e.reason.message || e.reason); });
@@ -662,13 +666,16 @@ function addDecor(map, x, z, s){
   var g = new THREE.Group(); var kind = map.decor;
   var accentMat = new THREE.MeshLambertMaterial({ color: map.accent });
   if(kind==='tree'){
-    var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22*s,0.3*s,1.6*s,6), new THREE.MeshLambertMaterial({ color:0x6b5136 }));
+    var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.34*s,0.44*s,1.9*s,7), new THREE.MeshLambertMaterial({ color:0x6b5136 }));
     trunk.position.y = 0.8*s; g.add(trunk);
     var leaf = new THREE.Mesh(new THREE.SphereGeometry(1.25*s, 8, 6), new THREE.MeshLambertMaterial({ color:0x2f7a33 }));
     leaf.position.y = 2.6*s; g.add(leaf);
     var leaf2 = new THREE.Mesh(new THREE.SphereGeometry(0.85*s, 8, 6), new THREE.MeshLambertMaterial({ color:0x3c9142 }));
     leaf2.position.set(0.6*s, 3.3*s, 0.2*s); g.add(leaf2);
-    colliders.push({ minX:x-0.45*s, maxX:x+0.45*s, minZ:z-0.45*s, maxZ:z+0.45*s, top:1.2 });
+    /* a tree is real cover now: the old collider stopped at 1.2 high, so a
+       player "hiding" behind one was shot through the canopy as if it
+       wasn't there — the stage never actually protected anyone */
+    colliders.push({ minX:x-0.55*s, maxX:x+0.55*s, minZ:z-0.55*s, maxZ:z+0.55*s, top:3.4*s });
   } else if(kind==='pillar' || kind==='fort'){
     var pil = new THREE.Mesh(new THREE.CylinderGeometry(0.55*s,0.65*s,3.6*s,8), new THREE.MeshLambertMaterial({ color: map.wall }));
     pil.position.y = 1.8*s; g.add(pil);
@@ -679,13 +686,13 @@ function addDecor(map, x, z, s){
     tw.position.y = 2.6*s; g.add(tw);
     var ring = new THREE.Mesh(new THREE.TorusGeometry(1.25*s, 0.12*s, 6, 18), new THREE.MeshBasicMaterial({ color: map.accent }));
     ring.rotation.x = Math.PI/2; ring.position.y = 4.6*s; g.add(ring);
-    colliders.push({ minX:x-1.3*s, maxX:x+1.3*s, minZ:z-1.3*s, maxZ:z+1.3*s, top:5 });
+    colliders.push({ minX:x-1.45*s, maxX:x+1.45*s, minZ:z-1.45*s, maxZ:z+1.45*s, top:5.2*s });
   } else if(kind==='rock'){
     var rk = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1*s, 0), new THREE.MeshLambertMaterial({ color: map.wall }));
     rk.position.y = 0.9*s; rk.rotation.set(0.4, 0.8, 0.2); g.add(rk);
     var cr = new THREE.Mesh(new THREE.OctahedronGeometry(0.4*s, 0), new THREE.MeshBasicMaterial({ color: map.accent }));
     cr.position.set(0.3*s, 2.0*s, 0); g.add(cr);
-    colliders.push({ minX:x-0.9*s, maxX:x+0.9*s, minZ:z-0.9*s, maxZ:z+0.9*s, top:1.8*s });
+    colliders.push({ minX:x-1.05*s, maxX:x+1.05*s, minZ:z-1.05*s, maxZ:z+1.05*s, top:2.0*s });
   } else if(kind==='container'){
     var cols = [0xe2725b, 0x3f88c5, 0x6ab04c, 0xf2b134];
     var box = new THREE.Mesh(new THREE.BoxGeometry(3.4*s, 1.7*s, 1.5*s), new THREE.MeshLambertMaterial({ color: choice(cols) }));
@@ -700,16 +707,34 @@ function addDecor(map, x, z, s){
     ball.position.y = 3.3*s; g.add(ball);
     colliders.push({ minX:x-0.55*s, maxX:x+0.55*s, minZ:z-0.55*s, maxZ:z+0.55*s, top:3 });
   } else if(kind==='field'){
+    /* force-field panel: nearly solid with a hard frame, so it READS as a
+       wall. At opacity 0.4 it looked like glass you should be able to shoot
+       and walk through — while its collider silently stopped both. */
+    var frot = Math.random()<0.5?0:Math.PI/2;
+    var fgrp = new THREE.Group(); fgrp.rotation.y = frot;
     var fm = new THREE.Mesh(new THREE.BoxGeometry(2.6*s, 2.8*s, 0.25*s),
-      new THREE.MeshBasicMaterial({ color: map.accent, transparent:true, opacity:0.4 }));
-    fm.position.y = 1.4*s; fm.rotation.y = Math.random()<0.5?0:Math.PI/2; g.add(fm);
-    var fw = fm.rotation.y===0 ? 2.6*s : 0.3*s, fd = fm.rotation.y===0 ? 0.3*s : 2.6*s;
+      new THREE.MeshLambertMaterial({ color: map.accent, transparent:true, opacity:0.88 }));
+    fm.position.y = 1.4*s; fgrp.add(fm);
+    var postMat = new THREE.MeshLambertMaterial({ color: map.wall });
+    [-1.3*s, 1.3*s].forEach(function(pp){
+      var post = new THREE.Mesh(new THREE.BoxGeometry(0.3*s, 3.0*s, 0.45*s), postMat);
+      post.position.set(pp, 1.5*s, 0); fgrp.add(post);
+    });
+    var fbar = new THREE.Mesh(new THREE.BoxGeometry(2.9*s, 0.3*s, 0.45*s), postMat);
+    fbar.position.y = 2.95*s; fgrp.add(fbar);
+    g.add(fgrp);
+    var fw = frot===0 ? 2.6*s : 0.3*s, fd = frot===0 ? 0.3*s : 2.6*s;
     colliders.push({ minX:x-fw/2, maxX:x+fw/2, minZ:z-fd/2, maxZ:z+fd/2, top:2.8 });
   } else { /* ruin / ruin2 / city fallback: broken block */
-    var bk = new THREE.Mesh(new THREE.BoxGeometry(1.6*s, rand(1.2,2.6)*s, 1.6*s), new THREE.MeshLambertMaterial({ color: map.wall }));
-    bk.position.y = bk.geometry.parameters.height/2; bk.rotation.y = rand(0,1.2); g.add(bk);
-    if(Math.random()<0.6){ var cry = new THREE.Mesh(new THREE.OctahedronGeometry(0.35*s,0), new THREE.MeshBasicMaterial({ color: map.accent })); cry.position.y = bk.geometry.parameters.height + 0.4*s; g.add(cry); }
-    colliders.push({ minX:x-0.95*s, maxX:x+0.95*s, minZ:z-0.95*s, maxZ:z+0.95*s, top:2.2*s });
+    /* no rotation: the block used to be spun up to 1.2 rad while its collider
+       stayed an axis-aligned square, so its visible corners stuck out of the
+       collider and bullets / players passed straight through them. Visual
+       and collider are now the exact same box, at the exact same height. */
+    var bh = rand(1.9,2.9)*s;
+    var bk = new THREE.Mesh(new THREE.BoxGeometry(1.7*s, bh, 1.7*s), new THREE.MeshLambertMaterial({ color: map.wall }));
+    bk.position.y = bh/2; g.add(bk);
+    if(Math.random()<0.6){ var cry = new THREE.Mesh(new THREE.OctahedronGeometry(0.35*s,0), new THREE.MeshBasicMaterial({ color: map.accent })); cry.position.y = bh + 0.4*s; g.add(cry); }
+    colliders.push({ minX:x-0.85*s, maxX:x+0.85*s, minZ:z-0.85*s, maxZ:z+0.85*s, top:bh });
   }
   g.position.set(x, 0, z); mapGroup.add(g);
 }
@@ -720,7 +745,9 @@ function buildMap(map){
   mapGroup = new THREE.Group(); colliders = [];
   curMap = map; HALF = sizeHalf(map.size); GRAV = map.gravity ? 22*map.gravity : 22;
   scene.background = new THREE.Color(map.sky);
-  scene.fog = new THREE.Fog(map.fog, HALF*1.4, HALF*3.4);
+  /* fog starts well past the far wall: near fog used to wash the walls out
+     into the sky colour and made them look see-through */
+  scene.fog = new THREE.Fog(map.fog, HALF*2.4, HALF*5.2);
   var hemi = new THREE.HemisphereLight(0xffffff, 0x445566, 0.95); mapGroup.add(hemi);
   var sun = new THREE.DirectionalLight(0xffffff, 0.85); sun.position.set(HALF*0.7, 40, HALF*0.4); mapGroup.add(sun);
   if(map.id==='gravity'){ var amb = new THREE.AmbientLight(0x8866ff, 0.5); mapGroup.add(amb); }
@@ -761,10 +788,10 @@ function buildMap(map){
     for(var i=0;i<colliders.length;i++){ var c = colliders[i];
       if(x > c.minX-3 && x < c.maxX+3 && z > c.minZ-3 && z < c.maxZ+3){ bad = true; break; } }
     if(bad) continue;
-    var useDecor = rng() < 0.45;
+    var useDecor = rng() < 0.4;
     if(useDecor){ addDecor(map, x, z, rand(0.9,1.25)); addDecor(map, -x, -z, rand(0.9,1.25)); }
     else {
-      var w = rand(2.2, 5.2), d = rand(2.2, 5.2), h = rand(2.3, 4.4);
+      var w = rand(2.2, 5.2), d = rand(2.2, 5.2), h = rand(2.6, 4.6);
       addBoxObstacle(x, z, w, h, d, wallMat, rng()<0.4?topMat:null);
       addBoxObstacle(-x, -z, w, h, d, wallMat, null);
     }
@@ -1095,6 +1122,26 @@ function circleHits(x, z, r, feetY){
     if(dx*dx + dz*dz < r*r) return true;
   }
   return false;
+}
+/* Hard guarantee that no actor ever ENDS UP inside a wall, whatever moved
+   it there — snapshot interpolation and host-position correction on the
+   guest side used to lerp models in a straight line, so enemies visibly
+   slid through wall corners. Push the circle out along the shortest axis. */
+function resolvePenetration(p){
+  var cs = allColliders(), r = 0.45;
+  for(var i=0;i<cs.length;i++){ var c = cs[i];
+    if(p.y >= c.top - 0.28) continue;
+    var nx = clamp(p.x, c.minX, c.maxX), nz = clamp(p.z, c.minZ, c.maxZ);
+    var dx = p.x - nx, dz = p.z - nz, d2 = dx*dx + dz*dz;
+    if(d2 >= r*r) continue;
+    if(d2 > 1e-9){ var d = Math.sqrt(d2); p.x = nx + dx/d*r; p.z = nz + dz/d*r; }
+    else {
+      var pl = p.x - c.minX, pr = c.maxX - p.x, pb = p.z - c.minZ, pf = c.maxZ - p.z;
+      var m = Math.min(pl, pr, pb, pf);
+      if(m === pl) p.x = c.minX - r; else if(m === pr) p.x = c.maxX + r;
+      else if(m === pb) p.z = c.minZ - r; else p.z = c.maxZ + r;
+    }
+  }
 }
 function supportY(x, z, feetY){
   var y = 0, cs = allColliders();
@@ -1590,6 +1637,7 @@ function stepGame(dt){
     if(p.kind === 'bot' && playing) botThink(p, dt);
     if(playing){
       moveEntity(p, dt);
+      resolvePenetration(p);
       if(p.input.fire) fireWeapon(p);
       if(p.reloadEnd > 0 && now >= p.reloadEnd){ p.mag = WEAPONS[p.w].mag; p.reloadEnd = 0; if(p.id===G.localId) updateAmmoHud(); }
       if(p.shield > 0 && now > p.shieldUntil){ p.shield = 0; if(p.view) drawHpBar(p); }
@@ -1668,6 +1716,7 @@ function fmtTime(ms){ var s = Math.max(0, Math.ceil(ms/1000)); return Math.floor
 var keys = {}, fireHeld = false, mouseFire = false, aiming = false;
 var recoil = 0, recoilPitch = 0, stepAcc = 0.2;
 var joy = { id:-1, dx:0, dy:0 };
+var ajoy = { id:-1, dx:0, dy:0, mag:0 };
 var lookTouch = { id:-1, lx:0, ly:0 };
 var mouseDown = false;
 var isTouchDev = ('ontouchstart' in window);
@@ -1725,7 +1774,8 @@ function bindInput(){
   function endTouch(e){
     for(var i=0;i<e.changedTouches.length;i++){ var t = e.changedTouches[i];
       if(t.identifier === lookTouch.id) lookTouch.id = -1;
-      if(t.identifier === joy.id){ joy.id = -1; joy.dx = 0; joy.dy = 0; $('stickKnob').style.transform = 'translate(-50%,-50%)'; } }
+      if(t.identifier === joy.id){ joy.id = -1; joy.dx = 0; joy.dy = 0; $('stickKnob').style.transform = 'translate(-50%,-50%)'; }
+      if(t.identifier === ajoy.id){ ajoy.id = -1; ajoy.dx = 0; ajoy.dy = 0; ajoy.mag = 0; $('astickKnob').style.transform = 'translate(-50%,-50%)'; $('astick').classList.remove('firing'); } }
   }
   cv.addEventListener('touchend', endTouch); cv.addEventListener('touchcancel', endTouch);
   /* joystick */
@@ -1747,12 +1797,28 @@ function bindInput(){
     joy.dx = dx/max; joy.dy = dy/max;
     $('stickKnob').style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
   }
-  /* fire button */
-  var fb = $('btn-fire');
-  fb.addEventListener('touchstart', function(e){ audioInit(); fireHeld = true; fb.classList.add('on'); e.preventDefault(); }, { passive:false });
-  fb.addEventListener('touchend', function(e){ fireHeld = false; fb.classList.remove('on'); e.preventDefault(); }, { passive:false });
-  fb.addEventListener('mousedown', function(){ fireHeld = true; fb.classList.add('on'); });
-  fb.addEventListener('mouseup', function(){ fireHeld = false; fb.classList.remove('on'); });
+  /* aim stick (right side) — the ONLY fire control: tilt it and the view
+     steers that way; keep it tilted past the deadzone and the gun fires */
+  var astick = $('astick');
+  function ajoyMove(t){
+    var r = astick.getBoundingClientRect();
+    var cx = r.left + r.width/2, cy = r.top + r.height/2;
+    var dx = t.clientX - cx, dy = t.clientY - cy;
+    var d = Math.hypot(dx, dy), max = 46;
+    if(d > max){ dx *= max/d; dy *= max/d; }
+    ajoy.dx = dx/max; ajoy.dy = dy/max; ajoy.mag = Math.min(1, d/max);
+    $('astickKnob').style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+    astick.classList.toggle('firing', ajoy.mag > 0.22);
+  }
+  astick.addEventListener('touchstart', function(e){
+    audioInit();
+    var t = e.changedTouches[0]; ajoy.id = t.identifier; ajoyMove(t); e.preventDefault();
+  }, { passive:false });
+  astick.addEventListener('touchmove', function(e){
+    for(var i=0;i<e.changedTouches.length;i++) if(e.changedTouches[i].identifier === ajoy.id) ajoyMove(e.changedTouches[i]);
+    e.preventDefault();
+  }, { passive:false });
+  astick.addEventListener('touchend', endTouch); astick.addEventListener('touchcancel', endTouch);
   tapBind($('btn-reload'), function(){ reloadLocal(); });
   tapBind($('btn-skill1'), function(){ useSkillLocal(0); });
   tapBind($('btn-skill2'), function(){ useSkillLocal(1); });
@@ -1760,7 +1826,7 @@ function bindInput(){
   /* scope toggle (touch) */
   var sb = document.createElement('button');
   sb.className = 'touchctl skillbtn'; sb.id = 'btn-scope';
-  sb.style.cssText = 'right:22px; bottom:274px;';
+  sb.style.cssText = 'right:22px; bottom:302px;';
   sb.innerHTML = '<span class="ic">🔭</span><span class="sn">スコープ</span>';
   tapBind(sb, function(){ aiming = !aiming; sb.style.borderColor = aiming ? '#37d67a' : ''; });
   $('game').appendChild(sb);
@@ -1772,7 +1838,7 @@ function applyLook(dx, dy){
   lp.pitch -= dy * s;
   lp.pitch = clamp(lp.pitch, -1.35, 1.35);
 }
-function readLocalInput(){
+function readLocalInput(dt){
   var lp = localPlayer(); if(!lp) return;
   var mx = 0, mz = 0;
   if(keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
@@ -1781,7 +1847,16 @@ function readLocalInput(){
   if(keys['KeyS'] || keys['ArrowDown']) mz -= 1;
   if(joy.id !== -1){ mx += joy.dx; mz += -joy.dy; }
   lp.input.mx = clamp(mx, -1, 1); lp.input.mz = clamp(mz, -1, 1);
-  lp.input.fire = (fireHeld || mouseFire || !!keys['Space']) && lp.alive && G.phase === 'play';
+  /* aim stick: tilt steers the view (harder tilt = faster turn), and
+     holding the tilt past the deadzone keeps the gun firing */
+  var stickFire = false;
+  if(ajoy.id !== -1 && ajoy.mag > 0.12){
+    var rate = (aiming ? 1.5 : 2.9) * (dt || 0.016);
+    lp.yaw -= ajoy.dx * rate;
+    lp.pitch = clamp(lp.pitch - ajoy.dy * rate, -1.35, 1.35);
+    stickFire = ajoy.mag > 0.22;
+  }
+  lp.input.fire = (stickFire || mouseFire || !!keys['Space']) && lp.alive && G.phase === 'play';
 }
 /* Tap binding that fires on touchstart like the FIRE button (which works on
    phones), not click-only: a click-only button can silently lose taps on
@@ -2102,6 +2177,13 @@ function guestStep(dt){
       }
     }
   });
+  /* interpolation / host correction move in straight lines and ignore
+     walls — push everyone back out so nobody renders inside one */
+  G.players.forEach(function(p){
+    if(!p.alive) return;
+    resolvePenetration(p);
+    if(p.view && p.id !== lp.id) p.view.group.position.set(p.x, p.y, p.z);
+  });
 }
 
 /* ---------------- main loop ---------------- */
@@ -2113,7 +2195,7 @@ function loop(){
   lastFrame = now;
   try {
     if(!$('game').classList.contains('hidden') && G.phase !== 'idle'){
-      readLocalInput();
+      readLocalInput(dt);
       if(G.mode === 'guest') guestStep(dt);
       else stepGame(dt);
       updatePlates();
