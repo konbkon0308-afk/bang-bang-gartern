@@ -140,6 +140,11 @@
     display:flex; align-items:center; justify-content:center; color:#fff; font-weight:900; font-size:11px; }
   #astick.firing #astickKnob{ background:rgba(255,70,85,.85); }
   #astick .alabel{ position:absolute; left:0; right:0; bottom:8px; text-align:center; color:rgba(255,255,255,.75); font-size:10px; font-weight:800; }
+  /* fire ring: the knob must be pushed OUTSIDE this ring before the gun
+     fires — inside it the stick only aims */
+  #astick .firering{ position:absolute; left:50%; top:50%; width:72px; height:72px; border-radius:50%;
+    border:2px dashed rgba(255,120,135,.55); transform:translate(-50%,-50%); pointer-events:none; }
+  #astick.firing .firering{ border-color:#ff4655; border-style:solid; }
   #btn-reload{ right:162px; bottom:100px; width:56px; height:56px; border-radius:50%;
     background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.4); color:#fff; font-weight:800; font-size:12px; }
   .skillbtn{ width:62px; height:62px; border-radius:12px; background:rgba(13,19,32,.78);
@@ -179,7 +184,7 @@
       <h1>GAR<span class="g">TERN</span></h1>
     </div>
     <p class="tagline">一人称シューター ／ うごいて・うつだけ！ ラウンドを多く取ったチームの勝ち</p>
-    <p class="ver">BBG v6 ／ 全5ラウンド・多く取った方の勝ち</p>
+    <p class="ver">BBG v7 ／ 全5ラウンド・多く取った方の勝ち</p>
 
     <div class="card">
       <h2>プレイヤー名</h2>
@@ -198,7 +203,7 @@
     <div class="card howto">
       <h2>あそびかた</h2>
       <p>🎯 <b>目的：</b>相手チームを全員たおすとラウンド勝利。全 <b>5ラウンド</b> 戦って多く取ったチームが試合に勝ちます（3ラウンド取った時点で勝ち確定）。時間切れのときは生き残りが多い方（同じなら合計HPが多い方）がラウンド勝利。</p>
-      <p>📱 <b>スマホ：</b>左のスティックで移動、右の照準スティックを倒すと照準がその方向に動き、倒している間は発射されます。画面の右側をドラッグしても見回せます。視点は自分で動かす完全手動です。</p>
+      <p>📱 <b>スマホ：</b>左のスティックで移動、右の照準スティックは<b>浅く倒すと照準だけ</b>が動き、<b>点線リングの外まで深く倒すと発射</b>されます。浅い倒しではゆっくり・深い倒しでは速く照準が動くので、細かい狙いと大きな振り向きが両方できます。画面の右側をドラッグしても見回せます。視点は自分で動かす完全手動です。</p>
       <p>💻 <b>PC：</b><span class="kbd">W A S D</span> 移動 ／ マウスで見回す（画面クリックでロック）／ 左クリック発射 ／ <span class="kbd">R</span> リロード ／ <span class="kbd">Q</span> <span class="kbd">E</span> スキル。</p>
       <p>🔫 <b>武器：</b>試合前に1つ選ぶ。武器ごとにダメージ・連射・移動速度がちがいます。</p>
       <p>✨ <b>スキル：</b>15種から2つ選んで装備。回復・ダッシュ・スモークなど、ピンチを返す切り札です。</p>
@@ -337,7 +342,7 @@
   <button class="touchctl" id="btn-reload">リロード</button>
   <button class="touchctl skillbtn" id="btn-skill1"><span class="ic">✦</span><span class="sn">スキル1</span></button>
   <button class="touchctl skillbtn" id="btn-skill2"><span class="ic">✦</span><span class="sn">スキル2</span></button>
-  <div class="touchctl" id="astick"><div id="astickKnob">照準</div><div class="alabel">倒すと発射</div></div>
+  <div class="touchctl" id="astick"><div class="firering"></div><div id="astickKnob">照準</div><div class="alabel">浅く=照準／リングの外=発射</div></div>
 </div>
 
 <!-- ===================== RESULT ===================== -->
@@ -365,7 +370,7 @@
    Move + shoot only. Manual aim only (no auto-aim / tracking).
    Modes: BOT battle (host sim local), Online host, Online guest.
    ============================================================ */
-var VER = "BBG v6";
+var VER = "BBG v7";
 var errbox = document.getElementById('errbox');
 window.onerror = function(msg, src, line){ errbox.style.display='block'; errbox.textContent = "エラー: " + msg + " (" + line + ")"; return false; };
 window.addEventListener('unhandledrejection', function(e){ errbox.style.display='block'; errbox.textContent = "エラー: " + (e.reason && e.reason.message || e.reason); });
@@ -1716,7 +1721,7 @@ function fmtTime(ms){ var s = Math.max(0, Math.ceil(ms/1000)); return Math.floor
 var keys = {}, fireHeld = false, mouseFire = false, aiming = false;
 var recoil = 0, recoilPitch = 0, stepAcc = 0.2;
 var joy = { id:-1, dx:0, dy:0 };
-var ajoy = { id:-1, dx:0, dy:0, mag:0 };
+var ajoy = { id:-1, dx:0, dy:0, mag:0, sx:0, sy:0, firing:false };
 var lookTouch = { id:-1, lx:0, ly:0 };
 var mouseDown = false;
 var isTouchDev = ('ontouchstart' in window);
@@ -1775,7 +1780,7 @@ function bindInput(){
     for(var i=0;i<e.changedTouches.length;i++){ var t = e.changedTouches[i];
       if(t.identifier === lookTouch.id) lookTouch.id = -1;
       if(t.identifier === joy.id){ joy.id = -1; joy.dx = 0; joy.dy = 0; $('stickKnob').style.transform = 'translate(-50%,-50%)'; }
-      if(t.identifier === ajoy.id){ ajoy.id = -1; ajoy.dx = 0; ajoy.dy = 0; ajoy.mag = 0; $('astickKnob').style.transform = 'translate(-50%,-50%)'; $('astick').classList.remove('firing'); } }
+      if(t.identifier === ajoy.id){ ajoy.id = -1; ajoy.dx = 0; ajoy.dy = 0; ajoy.mag = 0; ajoy.sx = 0; ajoy.sy = 0; ajoy.firing = false; $('astickKnob').style.transform = 'translate(-50%,-50%)'; $('astick').classList.remove('firing'); } }
   }
   cv.addEventListener('touchend', endTouch); cv.addEventListener('touchcancel', endTouch);
   /* joystick */
@@ -1797,8 +1802,8 @@ function bindInput(){
     joy.dx = dx/max; joy.dy = dy/max;
     $('stickKnob').style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
   }
-  /* aim stick (right side) — the ONLY fire control: tilt it and the view
-     steers that way; keep it tilted past the deadzone and the gun fires */
+  /* aim stick (right side) — the ONLY fire control: a shallow tilt only
+     steers the view; pushing the knob outside the fire ring shoots */
   var astick = $('astick');
   function ajoyMove(t){
     var r = astick.getBoundingClientRect();
@@ -1808,7 +1813,8 @@ function bindInput(){
     if(d > max){ dx *= max/d; dy *= max/d; }
     ajoy.dx = dx/max; ajoy.dy = dy/max; ajoy.mag = Math.min(1, d/max);
     $('astickKnob').style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
-    astick.classList.toggle('firing', ajoy.mag > 0.22);
+    /* the .firing class is driven by readLocalInput's hysteresis state,
+       not by the raw magnitude, so the knob can't flicker at the boundary */
   }
   astick.addEventListener('touchstart', function(e){
     audioInit();
@@ -1847,16 +1853,42 @@ function readLocalInput(dt){
   if(keys['KeyS'] || keys['ArrowDown']) mz -= 1;
   if(joy.id !== -1){ mx += joy.dx; mz += -joy.dy; }
   lp.input.mx = clamp(mx, -1, 1); lp.input.mz = clamp(mz, -1, 1);
-  /* aim stick: tilt steers the view (harder tilt = faster turn), and
-     holding the tilt past the deadzone keeps the gun firing */
-  var stickFire = false;
-  if(ajoy.id !== -1 && ajoy.mag > 0.12){
-    var rate = (aiming ? 1.5 : 2.9) * (dt || 0.016);
-    lp.yaw -= ajoy.dx * rate;
-    lp.pitch = clamp(lp.pitch - ajoy.dy * rate, -1.35, 1.35);
-    stickFire = ajoy.mag > 0.22;
-  }
-  lp.input.fire = (stickFire || mouseFire || !!keys['Space']) && lp.alive && G.phase === 'play';
+  /* aim stick, rebuilt after player feedback ("sensitivity feels gross,
+     the acceleration makes no sense, FIRE is weird"). The old code fed the
+     raw stick vector straight into a linear 2.9 rad/s turn with a 0.12
+     deadzone and fired from mag 0.22 — so finger jitter shook the view,
+     the response jumped at the deadzone edge, and aiming at all meant
+     shooting. Now:
+       1. radial deadzone 0.18, RESCALED so output grows from exactly 0
+          at the deadzone edge (no jump, no hidden travel);
+       2. a power curve (mag^1.7) on the rescaled magnitude — shallow tilt
+          turns slowly for fine aim, deep tilt turns fast; one predictable
+          acceleration feel everywhere;
+       3. exponential smoothing (~55ms) on the stick vector, so touch
+          noise never reaches the view but the stick still feels direct;
+       4. FIRE is a separate deep-push zone with hysteresis: it starts at
+          rescaled mag 0.72 (knob outside the on-screen ring) and only
+          stops below 0.58, so it never flickers at the boundary and a
+          shallow aiming tilt can never fire by accident;
+       5. pitch turns slower than yaw, and scoping scales both down. */
+  var frameDt = dt || 0.016;
+  if(ajoy.id !== -1){
+    var DZ = 0.18;
+    var m = ajoy.mag <= DZ ? 0 : (ajoy.mag - DZ) / (1 - DZ);
+    var curved = Math.pow(m, 1.7);
+    var ux = ajoy.mag > 0.001 ? ajoy.dx / ajoy.mag : 0;
+    var uy = ajoy.mag > 0.001 ? ajoy.dy / ajoy.mag : 0;
+    var sk = 1 - Math.exp(-frameDt / 0.055);
+    ajoy.sx += (ux * curved - ajoy.sx) * sk;
+    ajoy.sy += (uy * curved - ajoy.sy) * sk;
+    var yawRate = aiming ? 1.35 : 2.2, pitchRate = aiming ? 0.9 : 1.5;
+    lp.yaw -= ajoy.sx * yawRate * frameDt;
+    lp.pitch = clamp(lp.pitch - ajoy.sy * pitchRate * frameDt, -1.35, 1.35);
+    if(ajoy.firing){ if(m < 0.58) ajoy.firing = false; }
+    else if(m >= 0.72) ajoy.firing = true;
+  } else { ajoy.firing = false; ajoy.sx = 0; ajoy.sy = 0; }
+  $('astick').classList.toggle('firing', ajoy.firing);
+  lp.input.fire = (ajoy.firing || mouseFire || !!keys['Space']) && lp.alive && G.phase === 'play';
 }
 /* Tap binding that fires on touchstart like the FIRE button (which works on
    phones), not click-only: a click-only button can silently lose taps on
